@@ -1,0 +1,9 @@
+.env*
+tmp/
+*.db*
+dataset.zip
+tests/
+results/
+.git/
+node_modules/
+dist/
