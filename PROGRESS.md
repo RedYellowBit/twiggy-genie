@@ -19,3 +19,5 @@ Phase 2 implemented. npm test passes real SDK initialization, 9 tools, bearer re
 Phase 3 implemented. Real Groq GPT OSS 120B streamed search, add and preview. Vite build and type check passed. Baseline 4/6 with two 429 failures, added retries and automatic MCP preview. Full evaluation in progress on port 3101.
 
 Phase 4 implemented. 8 local tests passed. Original production build https://twiggy-genie-taupe-one.vercel.app passed incognito desktop/mobile and public SDK tests. Redeploy after latest changes for swap and SDK confirmation route. Public model variable awaiting user authorization after automatic review. Free-only, no billing.
+
+Phase 5 reached 25 live scenarios, 16/25 passed with zero measured guardrail violations. First 27 preserved including 2 model quota errors. Public Groq access explicitly approved, set as sensitive and verified. Running remaining 15 on local port 3103 using GPT OSS 20B, session 50628. Keep reports and rerun public dialogue after official run.

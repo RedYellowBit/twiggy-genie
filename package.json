@@ -6,7 +6,9 @@
   "scripts": {
     "test": "tsx --test tests/*.test.ts",
     "build": "tsc --noEmit && vite build",
-    "start": "tsx local.ts",
+    "start": "node --env-file-if-exists=.env --import tsx local.ts",
+    "dialogue": "tsx scripts/dialogue.ts",
+    "browser": "tsx scripts/browser.ts",
     "eval": "tsx scripts/eval.ts",
     "check": "tsc --noEmit"
   },
