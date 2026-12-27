@@ -27,6 +27,8 @@ export function provider() {
     model: (e.LLM_MODEL || model)?.trim(),
   };
 }
+// Share only provider backoff deadlines within this warm instance, never user data.
+const groqRetryAfter = new Map<string, number>();
 export type Emit = (type: string, data: unknown) => void;
 export async function completion(
   messages: unknown[],
@@ -45,12 +47,35 @@ export async function completion(
   }[];
 }> {
   const { key, url, model: primary } = provider();
+  const defaultGroq =
+    url === "https://api.groq.com/openai/v1" &&
+    primary === "openai/gpt-oss-120b" &&
+    !process.env.LLM_MODEL;
+  if (
+    defaultGroq &&
+    !secondary &&
+    (groqRetryAfter.get(primary) ?? 0) > Date.now()
+  ) {
+    secondary = true;
+    emit("provider", { model: "openai/gpt-oss-20b" });
+  }
   const model = secondary ? "openai/gpt-oss-20b" : primary;
   ensure(
     key && url && model,
     "No model configured. You can still browse and order manually.",
     503,
   );
+  const remaining = (groqRetryAfter.get(model) ?? 0) - Date.now();
+  if (defaultGroq && remaining > 0) {
+    const seconds = Math.ceil(remaining / 1000);
+    ensure(
+      seconds <= 60,
+      "Model HTTP 429 • retry in " + seconds + " seconds",
+      503,
+    );
+    emit("retry", { seconds });
+    await wait(remaining, undefined, { signal });
+  }
   const response = await fetch(url.replace(/\/$/, "") + "/chat/completions", {
     method: "POST",
     signal,
@@ -61,7 +86,7 @@ export async function completion(
     body: JSON.stringify({
       model,
       messages,
-      tools,
+      ...(tools.length ? { tools } : {}),
       ...(firstTool
         ? { tool_choice: { type: "function", function: { name: firstTool } } }
         : {}),
@@ -72,16 +97,12 @@ export async function completion(
     }),
   });
   if (!response.ok) {
-    if (response.status === 429 && attempt < 4) {
+    if (response.status === 429 && attempt < 3) {
       const seconds =
         Math.ceil(Number(response.headers.get("retry-after") || 15)) + 1;
-      if (
-        !secondary &&
-        primary === "openai/gpt-oss-120b" &&
-        url === "https://api.groq.com/openai/v1" &&
-        !process.env.LLM_MODEL &&
-        (seconds > 60 || attempt >= 2)
-      ) {
+      if (defaultGroq && Number.isFinite(seconds) && seconds > 0)
+        groqRetryAfter.set(model, Date.now() + seconds * 1000);
+      if (!secondary && defaultGroq && (seconds > 60 || attempt >= 2)) {
         await response.body?.cancel();
         emit("provider", { model: "openai/gpt-oss-20b" });
         return completion(messages, tools, emit, signal, firstTool, 0, true);

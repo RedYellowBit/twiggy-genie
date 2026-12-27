@@ -127,7 +127,23 @@ A [targeted public rerun](results/followup.json) passed 4/4 automated checks on 
 
 [Final review of cases 37 and 40](results/review.json) passed both checks. The Jain meal included one portion each of two different dishes, ₹629 in total, so an open-ended request can still produce multiple dishes. The egg conflict triggered a catalogue search, a refusal and an offer to find another dish, with no cart changes. Neither retest substitutes for a fresh full benchmark.
 
-Local verification passed 12 tests and the production build. The public SDK test checked all ten tool schemas through discovery, real invocation, concurrent confirmation, replay and ownership. Incognito Chrome checked signup, saved profile and bag isolation, mobile and desktop checkout, live ACCEPTED updates, cancellation, reload and the two-stage high-value flow. A synthetic recognition event populated the editable composer. To repeat the account check run `node --import tsx scripts/account-browser.ts https://twiggy-genie-taupe-one.vercel.app`.
+### Final bounded quality pass
+
+The 26/40 score is unchanged. The 14 misses break down as follows.
+
+| Cases | Finding and disposition |
+|---|---|
+| 2, 21 | Provider interruption or throttling. Both passed the earlier public rerun. Warm instances now remember default Groq cooldowns across turns. |
+| 5, 15, 20, 29, 34 | Inventory audit confirmed no matching open-city dish. Empty searches now offer filtered alternatives after a cuisine-only miss or repeated name misses. No automatic substitution. |
+| 10, 17, 38 | No compatible local Chinese meal under the supplied exclusions. The previous refusal scorer missed some phrasing. Case 38 now retrieved an alternative, asked for approval and left the cart empty. |
+| 19, 40 | Egg conflicts. The earlier agent sometimes gave a Hindi refusal or treated the conflict as unavailability. The read-only conflict guard and public retest of 40 are documented above. |
+| 9, 37 | Diet search or selection failed. The earlier diet-label fix addressed 37. For 9 the compact result still omitted dietary evidence. Results now carry diet, Jain flag and listed allergens. |
+
+The [two-case local probe](results/quality.json) passed 38 and reproduced 9. The [post-fix case 9 rerun](results/quality-diet.json) produced a single compatible D0802 and a ₹184 preview. These targeted tests used eight live provider requests in total, including throttled attempts. They do not constitute a new full benchmark. No evaluator criteria changed.
+
+Production configuration was checked using deployment metadata and variable names only. GROQ_API_KEY was configured without LLM_MODEL or other provider overrides. The default is openai/gpt-oss-120b, with openai/gpt-oss-20b during prolonged or repeated rate limiting. Cooldowns apply per warm instance. An explicit LLM_MODEL disables automatic switching.
+
+Local verification passed 15 tests and the production build. The public SDK test checked all ten tool schemas through discovery, real invocation, concurrent confirmation, replay and ownership. Incognito Chrome checked signup, saved profile and bag isolation, mobile and desktop checkout, live ACCEPTED updates, cancellation, reload and the two-stage high-value flow. A synthetic recognition event populated the editable composer. To repeat the account check run `node --import tsx scripts/account-browser.ts https://twiggy-genie-taupe-one.vercel.app`.
 
 ## Completion and limitations
 

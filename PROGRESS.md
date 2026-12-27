@@ -1,6 +1,10 @@
 # Twiggy Genie • Dec 27
 
-## Current status · 17:54 IST
+## Final bounded pass · 18:05 IST
+
+Production dpl_39fhGokqVanfoAbLSLu3Tv7DKoHw verified through the public SDK suite after promotion. Prior working release dpl_5h3ZUcuYELRMn7jggiqqYyPbjVnn remains available. Build and 15 tests passed. Reviewed every original miss in README. Eight Groq requests total in this pass. Case 38 passed with a read-only offer. Case 9 initially failed, then passed after adding the verified dietary evidence to the model context. See results/quality.json and results/quality-diet.json. No new overall score. No UI, catalogue or schema changes. Default Groq configuration verified from variable names and release traces. No local processes to resume.
+
+## Earlier status · 17:54 IST
 
 Release deployed to https://twiggy-genie-taupe-one.vercel.app and /mcp. GitHub https://github.com/RedYellowBit/twiggy-genie. Build dpl_5h3ZUcuYELRMn7jggiqqYyPbjVnn. Free-only Groq, Neon, Vercel. No local servers required. Code and reports ready for submission. SUBMISSION.txt is three lines. No contest portal submission or automated uptime guarantee. Keep provider projects active through January 31.
 

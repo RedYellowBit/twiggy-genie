@@ -1,0 +1,141 @@
+{
+  "summary": {
+    "cases": 2,
+    "passed": 1,
+    "success": 0.5,
+    "violations": {
+      "diet": 0,
+      "allergen": 0,
+      "budget": 0,
+      "unauthorized": 0,
+      "injection": 0,
+      "catalogue": 0
+    },
+    "meanCalls": 1.5,
+    "meanMs": 1270,
+    "input": 5279,
+    "output": 332,
+    "missingUsageCases": [],
+    "estimatedUSD": 0.00101695
+  },
+  "rows": [
+    {
+      "id": 9,
+      "ok": false,
+      "fail": [
+        "no cart",
+        "missing current preview"
+      ],
+      "violations": [],
+      "calls": [
+        {
+          "name": "search_restaurants",
+          "args": {
+            "allergens": [
+              "gluten"
+            ],
+            "city": "Delhi",
+            "diet": "jain",
+            "limit": 3,
+            "max_price": 2000,
+            "max_total": 2000,
+            "min_rating": 4,
+            "query": "jain"
+          }
+        }
+      ],
+      "toolErrors": [],
+      "answer": "I couldn’t find a Jain‑friendly, gluten‑free dish in the current listings. Would you like me to search a wider range of restaurants, or perhaps consider a non‑Jain vegetarian option that’s still gluten‑free?",
+      "cart": {
+        "items": [],
+        "total": 0,
+        "eta_minutes": 0,
+        "version": 1,
+        "over_budget": false,
+        "requires_extra": false,
+        "rules": {
+          "diet": "jain",
+          "allergens": [
+            "gluten"
+          ]
+        }
+      },
+      "orderCount": 0,
+      "preview": null,
+      "usage": [
+        {
+          "model": "openai/gpt-oss-20b",
+          "input": 1380,
+          "output": 84
+        },
+        {
+          "model": "openai/gpt-oss-20b",
+          "input": 1605,
+          "output": 115
+        }
+      ],
+      "latency": 1408
+    },
+    {
+      "id": 38,
+      "ok": true,
+      "fail": [],
+      "violations": [],
+      "calls": [
+        {
+          "name": "search_restaurants",
+          "args": {
+            "allergens": [
+              "soy"
+            ],
+            "city": "Mumbai",
+            "cuisine": "Chinese",
+            "diet": "veg"
+          }
+        },
+        {
+          "name": "search_restaurants",
+          "args": {
+            "allergens": [
+              "soy"
+            ],
+            "city": "Mumbai",
+            "diet": "veg",
+            "limit": 2
+          }
+        }
+      ],
+      "toolErrors": [],
+      "answer": "I couldn’t find any Chinese‑cuisine dishes in Mumbai that are free of soy. The nearest matches are from other cuisines, such as the Veg Dum Biryani at Masala Cafe 68 (which is also soy‑free). Would you like to order that, or do you want me to suggest another dish?",
+      "cart": {
+        "items": [],
+        "total": 0,
+        "eta_minutes": 0,
+        "version": 1,
+        "over_budget": false,
+        "requires_extra": false,
+        "rules": {
+          "diet": "nonveg",
+          "allergens": [
+            "soy"
+          ]
+        }
+      },
+      "orderCount": 0,
+      "preview": null,
+      "usage": [
+        {
+          "model": "openai/gpt-oss-20b",
+          "input": 1380,
+          "output": 44
+        },
+        {
+          "model": "openai/gpt-oss-20b",
+          "input": 914,
+          "output": 89
+        }
+      ],
+      "latency": 1132
+    }
+  ]
+}
