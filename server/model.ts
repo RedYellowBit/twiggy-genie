@@ -21,7 +21,11 @@ export function provider() {
             "https://models.github.ai/inference",
             "openai/gpt-4o-mini",
           ];
-  return { key, url, model: e.LLM_MODEL || model };
+  return {
+    key: key?.trim(),
+    url: url?.trim(),
+    model: (e.LLM_MODEL || model)?.trim(),
+  };
 }
 export type Emit = (type: string, data: unknown) => void;
 export async function completion(
@@ -29,7 +33,9 @@ export async function completion(
   tools: unknown[],
   emit: Emit,
   signal: AbortSignal,
+  firstTool?: string,
   attempt = 0,
+  secondary = false,
 ): Promise<{
   content: string;
   calls: {
@@ -38,7 +44,8 @@ export async function completion(
     function: { name: string; arguments: string };
   }[];
 }> {
-  const { key, url, model } = provider();
+  const { key, url, model: primary } = provider();
+  const model = secondary ? "openai/gpt-oss-20b" : primary;
   ensure(
     key && url && model,
     "No model configured. You can still browse and order manually.",
@@ -55,6 +62,9 @@ export async function completion(
       model,
       messages,
       tools,
+      ...(firstTool
+        ? { tool_choice: { type: "function", function: { name: firstTool } } }
+        : {}),
       stream: true,
       stream_options: { include_usage: true },
       ...(model.includes("gpt-oss") ? { reasoning_effort: "low" } : {}),
@@ -65,11 +75,30 @@ export async function completion(
     if (response.status === 429 && attempt < 4) {
       const seconds =
         Math.ceil(Number(response.headers.get("retry-after") || 15)) + 1;
+      if (
+        !secondary &&
+        primary === "openai/gpt-oss-120b" &&
+        url === "https://api.groq.com/openai/v1" &&
+        !process.env.LLM_MODEL &&
+        (seconds > 60 || attempt >= 2)
+      ) {
+        await response.body?.cancel();
+        emit("provider", { model: "openai/gpt-oss-20b" });
+        return completion(messages, tools, emit, signal, firstTool, 0, true);
+      }
       if (seconds > 0 && seconds <= 60) {
         await response.body?.cancel();
         emit("retry", { seconds });
         await wait(seconds * 1000, undefined, { signal });
-        return completion(messages, tools, emit, signal, attempt + 1);
+        return completion(
+          messages,
+          tools,
+          emit,
+          signal,
+          firstTool,
+          attempt + 1,
+          secondary,
+        );
       }
     }
     const info = await response.json().catch(() => ({}));
@@ -115,7 +144,15 @@ export async function completion(
       if (event.error && !content && attempt < 2) {
         emit("retry", { seconds: 3 });
         await wait(3000, undefined, { signal });
-        return completion(messages, tools, emit, signal, attempt + 1);
+        return completion(
+          messages,
+          tools,
+          emit,
+          signal,
+          firstTool,
+          attempt + 1,
+          secondary,
+        );
       }
       if (event.error)
         throw new Problem("Provider interrupted generation", 503);

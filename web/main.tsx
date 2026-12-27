@@ -21,6 +21,7 @@ import {
 import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/fraunces";
 import "./style.css";
+import { Dictate, ReadAloud } from "./voice.js";
 import { Genie, Plate } from "./art.js";
 import type {
   Profile,
@@ -205,9 +206,59 @@ function App() {
   );
   useEffect(() => {
     if (!active) return;
-    const id = setInterval(() => void refresh().catch(() => {}), 5000);
-    return () => clearInterval(id);
-  }, [active]);
+    const abort = new AbortController();
+    async function watch() {
+      while (!abort.signal.aborted) {
+        try {
+          const response = await fetch("/api/order-events", {
+            signal: abort.signal,
+            headers: { Authorization: "Bearer " + storage.token },
+          });
+          if (!response.ok) throw Error("Tracking unavailable");
+          const reader = response
+            .body!.pipeThrough(new TextDecoderStream())
+            .getReader();
+          let buffer = "";
+          while (!abort.signal.aborted) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += value;
+            const events = buffer.split("\n\n");
+            buffer = events.pop()!;
+            for (const event of events)
+              if (event.startsWith("data: ")) {
+                const changes = JSON.parse(event.slice(6));
+                if (abort.signal.aborted) return;
+                setMe(
+                  (m) =>
+                    m && {
+                      ...m,
+                      orders: m.orders.map((o) => {
+                        const next = changes.find(
+                          (x: any) => x.order_id === o.order_id,
+                        );
+                        return next && !o.cancelled
+                          ? {
+                              ...o,
+                              status: next.status,
+                              cancelled: next.status === "CANCELLED",
+                            }
+                          : o;
+                      }),
+                    },
+                );
+              }
+          }
+        } catch {
+          if (abort.signal.aborted) return;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        if (!abort.signal.aborted) await refresh().catch(() => {});
+      }
+    }
+    void watch();
+    return () => abort.abort();
+  }, [active, me?.orders[0]?.order_id]);
   function clearPreview() {
     setPreview(undefined);
     approve(false);
@@ -241,6 +292,8 @@ function App() {
             if (!line.startsWith("data:")) continue;
             const { event, data } = JSON.parse(line.slice(5));
             if (event === "delta") setLive((v) => v + data);
+            if (event === "provider")
+              setTrace((v) => [...v, "Model · " + data.model]);
             if (event === "retry")
               setTrace((v) => [
                 ...v,
@@ -259,8 +312,10 @@ function App() {
               else if (data.name === "search_restaurants") {
                 setList(data.data.restaurants);
                 setQuery("");
-              } else if (data.data.items)
+              } else if (data.data.items) {
+                clearPreview();
                 setMe((m) => m && { ...m, cart: data.data });
+              }
             }
             if (event === "error") setError(data);
           }
@@ -452,6 +507,12 @@ function App() {
           <div className="row title">
             <Genie size={38} />
             <h2>Ask Genie</h2>
+            <ReadAloud
+              text={
+                me.messages.findLast((m) => m.role === "assistant")?.content ??
+                ""
+              }
+            />
             <div className="spacer" />
             <button
               aria-label="Edit preferences"
@@ -506,7 +567,7 @@ function App() {
               </>
             )}
             {last && (
-              <p className="progress">
+              <p className="progress" role="status">
                 <Check size={16} /> Last order ·{" "}
                 {last.status.toLowerCase().replaceAll("_", " ")}
               </p>
@@ -526,8 +587,9 @@ function App() {
               aria-label="Ask Genie"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder="Ask for a dish or edit your bag…"
+              placeholder="Ask for a dish or edit…"
             />
+            <Dictate disabled={busy} onText={setDraft} onError={setError} />
             <button aria-label="Send" disabled={busy || !draft.trim()}>
               <ArrowUp />
             </button>

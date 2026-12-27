@@ -361,6 +361,29 @@ export function status(o: Order) {
               : "DELIVERED",
   };
 }
+export function favorites(s: State) {
+  const counts = new Map<string, number>();
+  for (const o of s.orders) {
+    if (o.city !== s.profile.city || status(o).status !== "DELIVERED") continue;
+    for (const item of o.items)
+      counts.set(item.id, (counts.get(item.id) || 0) + item.quantity);
+  }
+  return [...counts]
+    .sort((a, b) => b[1] - a[1])
+    .flatMap(([id]) => {
+      const d = byId.get(id);
+      const limits = merge(s.profile, s.rules);
+      if (
+        !d ||
+        !venues.get(d.restaurant_id)?.is_open ||
+        !safe(d, limits) ||
+        d.price > (limits.max_total ?? Infinity)
+      )
+        return [];
+      return [{ id, name: d.name }];
+    })
+    .slice(0, 3);
+}
 export function place(s: State, id: string, budget = false, extra = false) {
   const p = s.preview;
   ensure(

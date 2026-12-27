@@ -44,6 +44,13 @@ try {
       .getByText(/PLACED ·/)
       .first()
       .waitFor();
+    if (width === 1440) {
+      await p
+        .locator(".progress")
+        .filter({ hasText: /accepted/i })
+        .waitFor({ timeout: 25000 });
+      console.log("Live order update received in chat");
+    }
     await click("Cancel order");
     await p
       .getByText(/CANCELLED ·/)
@@ -56,6 +63,34 @@ try {
       .first()
       .waitFor();
     console.log(base, width, "incognito order, cancel and reload passed");
+    if (width === 1440) {
+      // Seed a large test bag using the same API as the manual controls.
+      await p.evaluate(async () => {
+        const r = await fetch("/api/commerce/add_to_cart", {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + sessionStorage.token,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ dish_id: "D0001", quantity: 7 }),
+        });
+        if (!r.ok) throw Error("Cannot create test cart");
+      });
+      await p.reload();
+      await click("Preview order");
+      const first = p.getByRole("button", { name: /Confirm step 1/ });
+      assert.ok(await first.isDisabled());
+      await p.getByRole("checkbox").check();
+      await first.click();
+      await p.getByRole("button", { name: /Confirm again/ }).click();
+      await p
+        .locator(".order")
+        .filter({ hasText: /PLACED.*2401/ })
+        .first()
+        .waitFor();
+      await click("Cancel order");
+      console.log("Budget approval and two-stage checkout passed");
+    }
     await context.close();
   }
 } finally {

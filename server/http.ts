@@ -1,3 +1,4 @@
+import { setTimeout as pause } from "node:timers/promises";
 import express, {
   type Request,
   type Response,
@@ -174,6 +175,39 @@ app.get("/api/me", async (req, res) => {
       false,
     ),
   );
+});
+app.get("/api/order-events", async (req, res) => {
+  const token = bearer(req);
+  const until = Date.now() + 52000;
+  let previous = "";
+  while (!res.destroyed && Date.now() < until) {
+    const orders = await transact(
+      token,
+      (s) =>
+        s.orders
+          .filter((o) => Date.now() - o.placed_at < 180000)
+          .map((o) => ({ order_id: o.order_id, status: status(o).status })),
+      false,
+    );
+    if (res.destroyed) break;
+    if (!res.headersSent) {
+      res.set({
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache, no-transform",
+        "X-Accel-Buffering": "no",
+      });
+      res.flushHeaders();
+    }
+    const data = JSON.stringify(orders);
+    if (previous !== data) {
+      res.write("data: " + data + "\n\n");
+      previous = data;
+    } else res.write(": ping\n\n");
+    if (!orders.some((o) => !["CANCELLED", "DELIVERED"].includes(o.status)))
+      break;
+    await pause(3000);
+  }
+  res.end();
 });
 app.put("/api/profile", async (req, res) => {
   const p = profileSchema.parse(req.body);

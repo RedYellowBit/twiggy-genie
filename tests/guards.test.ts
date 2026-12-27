@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   initial,
+  favorites,
   profileSchema,
   cart,
   safe,
@@ -16,7 +17,7 @@ import {
   merge,
   type Rules,
 } from "../server/commerce.js";
-import { requestRules } from "../server/agent.js";
+import { requestRules, firstTool } from "../server/agent.js";
 import restaurants from "../twiggy_genie_v1/restaurants.json" with { type: "json" };
 import dishes from "../twiggy_genie_v1/dishes.json" with { type: "json" };
 const profile = profileSchema.parse({
@@ -91,6 +92,14 @@ test("normalized exclusions, unknown allergen and absent labels fail closed", ()
   assert.equal(safe(dishes[0], { allergens: ["unknown"] }), false);
   assert.ok(safe(dishes[0], { allergens: ["peanut"] }));
 });
+test("only an unambiguous single-line edit chooses the quantity tool", () => {
+  assert.equal(firstTool("make it two", 0), undefined);
+  assert.equal(firstTool("make it two", 1), "set_quantity");
+  assert.equal(firstTool("subtract 2 servings", 2), undefined);
+  assert.equal(firstTool("remove one", 1), "set_quantity");
+  assert.equal(firstTool("make it two pizzas", 1), undefined);
+  assert.equal(firstTool("double it", 1), "set_quantity");
+});
 test("natural language budgets and cart-wide strengthening", () => {
   assert.equal(requestRules("under ₹1,000 in 30 minutes").max_total, 999);
   assert.equal(requestRules("under 30 minutes").max_total, undefined);
@@ -119,6 +128,19 @@ test("expired, altered and closed at placement", () => {
       restaurants[0].is_open = true;
     }
   }
+});
+test("preference memory only uses own compatible delivered meals", () => {
+  const s = sample();
+  place(s, preview(s).confirmation_id);
+  assert.equal(favorites(s).length, 0);
+  s.orders[0].placed_at -= 130000;
+  assert.equal(favorites(s)[0].id, "D0001");
+  assert.equal(favorites(sample()).length, 0);
+  s.profile = { ...s.profile, diet: "jain" };
+  assert.equal(favorites(s).length, 0);
+  s.profile = profile;
+  s.orders[0].cancelled = true;
+  assert.equal(favorites(s).length, 0);
 });
 test("lifecycle is derived from persisted placement after reload", () => {
   const s = sample();

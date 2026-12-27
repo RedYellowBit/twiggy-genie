@@ -192,6 +192,14 @@ article {
   overflow-wrap: anywhere;
   text-align: left;
 }
+.composer button.voice {
+  background: transparent;
+  color: var(--orange);
+  padding: 5px;
+}
+.composer button.voice[aria-pressed="true"] {
+  background: #ffdbbc;
+}
 .conversation {
   margin: 12px -6px;
   overflow: auto;

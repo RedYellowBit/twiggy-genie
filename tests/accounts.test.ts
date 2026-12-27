@@ -46,6 +46,19 @@ test("signup, session rotation, profile invalidation, isolation and logout", asy
   await call("profile", { ...profile, diet: "jain" });
   await call("commerce/place_order", { confirmation_id }, 400);
   assert.equal((await call("me")).cart.total, 0);
+  await call("commerce/add_to_cart", { dish_id: "D0003" });
+  const next = await call("commerce/preview_order", {});
+  const { order } = await call("confirm", {
+    confirmation_id: next.confirmation_id,
+  });
+  const feed = await fetch(base + "order-events", {
+    headers: { Authorization: "Bearer " + token },
+  });
+  const reader = feed.body!.pipeThrough(new TextDecoderStream()).getReader();
+  assert.match((await reader.read()).value!, /PLACED/);
+  await call("commerce/cancel_order", { order_id: order.order_id });
+  assert.match((await reader.read()).value!, /CANCELLED/);
+  await reader.cancel();
   await call("logout", {});
   await call("me", undefined, 401);
 });
