@@ -222,7 +222,16 @@ export function getMenu(s: State, id: string) {
   const { description, ...r } = restaurant(s, id);
   return { restaurant: r, dishes: menu(s, r, {}) };
 }
+// A diet label on its own is a filter, not a literal restaurant or dish name.
 export function search(s: State, f: Filter) {
+  const term = f.query
+    ?.trim()
+    .toLowerCase()
+    .replace(/[- ]friendly\b/, "")
+    .replace(/\s+(food|meals?|options?|dishes)$/, "");
+  const parsed = diet.safeParse(term === "vegetarian" ? "veg" : term);
+  if (parsed.success)
+    f = { ...f, query: undefined, diet: merge(f, { diet: parsed.data }).diet };
   ensure(
     !f.city || f.city === s.profile.city,
     "Change your profile city first",

@@ -256,6 +256,22 @@ export function registerAgent() {
             }
             if (name === "preview_order") seen = true;
           }
+          if (
+            !out.isError &&
+            name === "search_restaurants" &&
+            !data.restaurants.length
+          ) {
+            return {
+              matches: [],
+              filters: args,
+              excluded: [
+                ...context.profile.allergens,
+                ...(context.cart.rules.allergens ?? []),
+              ],
+              guidance:
+                "No compatible results with these filters. If the dish conflicts with an exclusion explicitly decline it. Search with a broader term for an alternative, retaining diet and allergens. Never add a substitute without consent.",
+            };
+          }
           return out.isError ? data : compact(name, data);
         }
         for (let i = 0; i < 7; i++) {

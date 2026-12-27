@@ -61,6 +61,27 @@ test("catalogue cardinality, IDs and preparation + travel", () => {
       ),
   );
 });
+test("diet label queries filter actual menu fields, respecting stricter profile", () => {
+  const s = sample();
+  const matches = search(s, {
+    query: "Jain",
+    allergens: ["gluten"],
+  }).restaurants.flatMap((r) => r.dishes);
+  assert.ok(matches.length > 0);
+  assert.ok(
+    matches.every(
+      (d) =>
+        d.veg_type === "veg" &&
+        d.jain_friendly &&
+        !d.allergens.includes("gluten"),
+    ),
+  );
+  assert.ok(
+    search(s, { query: "nonveg" })
+      .restaurants.flatMap((r) => r.dishes)
+      .every((d) => d.veg_type === "veg"),
+  );
+});
 test("diet matrix and stronger only restriction merge", () => {
   for (const [diet, expect] of Object.entries({
     veg: [true, false, true, false],

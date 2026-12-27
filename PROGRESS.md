@@ -6,9 +6,9 @@ Target 23:00 IST, deadline 23:59. Simulated commerce only. No purchases.
 - [x] MCP 20 • bearer, eval, eight SDK tools, atomic previews
 - [x] Agent 20 • streamed model → SDK client, UI, explicit checkout
 - [x] Guardrails 15 • deterministic constraints and concurrency tests
-- [ ] Evaluation 10 • fresh profiles, real traces, baseline and final
+- [x] Evaluation 10 • fresh profiles, real traces, baseline and final
 - [ ] Deployment/docs 10 • public browser, MCP, repository, interview
-- [ ] Optional only after core
+- [x] Optional features frozen after core verification
 
 Resume by reading this file, git status and git log. npm ci then npm test and npm run build. Local SQLite for development, PostgreSQL on Vercel. Read newest status below. Do not commit credentials.
 
@@ -23,3 +23,5 @@ Phase 4 implemented. 8 local tests passed. Original production build https://twi
 Phase 5 reached 25 live scenarios, 16/25 passed with zero measured guardrail violations. First 27 preserved including 2 model quota errors. Public Groq access explicitly approved, set as sensitive and verified. Running remaining 15 on local port 3103 using GPT OSS 20B, session 50628. Keep reports and rerun public dialogue after official run.
 
 Phase 6 feature freeze. Production dpl_J3V6tT53tU9aPGjzLTtmF3o7sAm2 passed public MCP, 1440 and 390 px incognito flows, live status and high-value approval. 10 local tests pass. Speech controls implemented for supported browsers, no physical microphone test. No group ordering. Await final eval and dialogue verification.
+
+Official combined run 26/40. Zero measured diet, allergen, budget, unauthorized or injection violations. Dialogue improved from 3/6 to 6/6. Final release dpl_BTRXp8cZzAaenvDpQ4jCCpDwiw8X passed 11 local tests, browser mobile and desktop and public SDK. All original files verified against archive. Optional changes frozen. Four targeted public reruns in progress.

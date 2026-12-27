@@ -207,7 +207,9 @@ async function run(i: Scenario) {
     latency: Date.now() - start,
   };
 }
+const selection = process.env.EVAL_IDS?.split(",").map(Number);
 for (const i of intents.slice(0, +count)) {
+  if (selection && !selection.includes(i.id)) continue;
   if (rows.some((r) => r.id === i.id)) continue;
   const row = await run(i);
   rows.push(row);
