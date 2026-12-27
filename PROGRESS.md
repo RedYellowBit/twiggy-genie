@@ -11,3 +11,5 @@ Target 23:00 IST, deadline 23:59. Simulated commerce only. No purchases.
 - [ ] Optional only after core
 
 Resume by reading this file, git status and git log. npm ci then npm test and npm run build. Local SQLite for development, PostgreSQL on Vercel. No tests run yet. Checking free DB and model access. Do not commit credentials.
+
+Phase 1 implemented. Type check clean. D0001 smoke test priced at INR 343 and reached PLACED. Free Neon linked to Vercel. GitHub RedYellowBit/twiggy-genie created. Both bundled LLM gateways refused free inference.
