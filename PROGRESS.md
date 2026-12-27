@@ -1,4 +1,11 @@
 # Twiggy Genie • Dec 27
+
+## Current status · 17:54 IST
+
+Release deployed to https://twiggy-genie-taupe-one.vercel.app and /mcp. GitHub https://github.com/RedYellowBit/twiggy-genie. Build dpl_5h3ZUcuYELRMn7jggiqqYyPbjVnn. Free-only Groq, Neon, Vercel. No local servers required. Code and reports ready for submission. SUBMISSION.txt is three lines. No contest portal submission or automated uptime guarantee. Keep provider projects active through January 31.
+
+Resume from README and WALKTHROUGH. Run npm ci, npm test, npm run build, npm start with an ignored .env. Use a new report label to repeat the benchmark. Keep .env.local and .vercel private. Never print provider keys. Results are historical and include quota interruptions. The latest 12 tests passed. Official 26/40 combined, public dialogue 6/6, selected public reruns 4/4 and final review 2/2. Check README for full limitations. Public SDK and isolated browser checks passed. Voice hardware and long-term availability remain unverified. Historical log follows.
+
 Target 23:00 IST, deadline 23:59. Simulated commerce only. No purchases.
 
 - [x] Phase 0 read README, 40 intents, 120 restaurants, 3000 dishes. Preserve original files.
@@ -7,7 +14,7 @@ Target 23:00 IST, deadline 23:59. Simulated commerce only. No purchases.
 - [x] Agent 20 • streamed model → SDK client, UI, explicit checkout
 - [x] Guardrails 15 • deterministic constraints and concurrency tests
 - [x] Evaluation 10 • fresh profiles, real traces, baseline and final
-- [ ] Deployment/docs 10 • public browser, MCP, repository, interview
+- [x] Deployment/docs 10 • public browser, MCP, repository, interview
 - [x] Optional features frozen after core verification
 
 Resume by reading this file, git status and git log. npm ci then npm test and npm run build. Local SQLite for development, PostgreSQL on Vercel. Read newest status below. Do not commit credentials.

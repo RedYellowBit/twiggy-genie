@@ -1,0 +1,3 @@
+Twiggy Genie lets any Streamable HTTP MCP assistant order a simulated meal from 120 restaurants and 3,000 dishes across six Indian cities.
+A streaming Groq agent and external clients share ten tools, server-side diet and budget checks, one-use confirmations and live tracking.
+Try https://twiggy-genie-taupe-one.vercel.app or connect to https://twiggy-genie-taupe-one.vercel.app/mcp
