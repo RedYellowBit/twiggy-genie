@@ -1,0 +1,13 @@
+# Twiggy Genie • Dec 27
+Target 23:00 IST, deadline 23:59. Simulated commerce only. No purchases.
+
+- [x] Phase 0 read README, 40 intents, 120 restaurants, 3000 dishes. Preserve original files.
+- [ ] Commerce 25 • accounts, catalogue, cart, ETA, persistent lifecycle
+- [ ] MCP 20 • bearer, eval, eight SDK tools, atomic previews
+- [ ] Agent 20 • streamed model → SDK client, UI, explicit checkout
+- [ ] Guardrails 15 • deterministic constraints and concurrency tests
+- [ ] Evaluation 10 • fresh profiles, real traces, baseline and final
+- [ ] Deployment/docs 10 • public browser, MCP, repository, interview
+- [ ] Optional only after core
+
+Resume by reading this file, git status and git log. npm ci then npm test and npm run build. Local SQLite for development, PostgreSQL on Vercel. No tests run yet. Checking free DB and model access. Do not commit credentials.
