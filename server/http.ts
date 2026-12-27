@@ -82,6 +82,11 @@ export const inputs = {
     quantity: qty.default(1),
     ...restrictions,
   }),
+  swap_item: z.strictObject({
+    dish_id: dishId,
+    replacement_id: dishId,
+    ...restrictions,
+  }),
   set_quantity: z.strictObject({
     dish_id: dishId,
     quantity: z.int().min(0).max(50),
@@ -113,6 +118,16 @@ export function execute(token: string, name: Action, raw: unknown) {
         case "add_to_cart": {
           const a = inputs[name].parse(raw);
           return edit(s, a.dish_id, a.quantity, true, a);
+        }
+        case "swap_item": {
+          const a = inputs[name].parse(raw);
+          const n = s.cart[a.dish_id];
+          ensure(
+            n && a.dish_id !== a.replacement_id,
+            "Choose a current dish and a different replacement",
+          );
+          delete s.cart[a.dish_id];
+          return edit(s, a.replacement_id, n, true, a);
         }
         case "set_quantity": {
           const a = inputs[name].parse(raw);
@@ -164,6 +179,11 @@ app.put("/api/profile", async (req, res) => {
   const p = profileSchema.parse(req.body);
   res.json(
     await transact(bearer(req), (s) => {
+      ensure(
+        s.busyUntil < Date.now(),
+        "Wait for the conversation turn to finish",
+        409,
+      );
       s.profile = p;
       s.cart = {};
       s.rules = {};
@@ -192,16 +212,14 @@ export function errorHandler(
   if (code === 401) res.set("WWW-Authenticate", "Bearer");
   if (code === 500)
     console.error("Request failed", e instanceof Error ? e.name : "unknown");
-  res
-    .status(code)
-    .json({
-      error:
-        e instanceof Problem
-          ? e.message
-          : e instanceof z.ZodError
-            ? e.issues.map((i) => i.path.join(".") + " " + i.message).join(", ")
-            : code === 400
-              ? "Invalid JSON"
-              : "Service unavailable",
-    });
+  res.status(code).json({
+    error:
+      e instanceof Problem
+        ? e.message
+        : e instanceof z.ZodError
+          ? e.issues.map((i) => i.path.join(".") + " " + i.message).join(", ")
+          : code === 400
+            ? "Invalid JSON"
+            : "Service unavailable",
+  });
 }

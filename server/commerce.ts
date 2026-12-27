@@ -296,11 +296,12 @@ export function edit(
     "Invalid dish or quantity",
   );
   if (!add) ensure(s.cart[id], "Dish is not in cart");
+  const decreasing = !add && n < s.cart[id];
   if (n) s.cart[id] = (add ? (s.cart[id] ?? 0) : 0) + n;
   else delete s.cart[id];
   s.rules = Object.keys(s.cart).length ? merge(s.rules, rules) : {};
   invalidate(s);
-  return cart(s);
+  return cart(s, !decreasing);
 }
 export function restrict(s: State, rules: Rules) {
   const next = merge(s.rules, rules);

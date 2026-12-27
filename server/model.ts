@@ -112,6 +112,11 @@ export async function completion(
       const value = line.slice(5).trim();
       if (!value || value === "[DONE]") continue;
       const event = JSON.parse(value);
+      if (event.error && !content && attempt < 2) {
+        emit("retry", { seconds: 3 });
+        await wait(3000, undefined, { signal });
+        return completion(messages, tools, emit, signal, attempt + 1);
+      }
       if (event.error)
         throw new Problem("Provider interrupted generation", 503);
       const u = event.usage ?? event.x_groq?.usage;

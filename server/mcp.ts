@@ -67,6 +67,7 @@ const outputs = {
   get_menu: z.object({ restaurant, dishes: z.array(dish) }),
   add_to_cart: basket,
   view_cart: basket,
+  swap_item: basket,
   set_quantity: basket,
   preview_order: basket.extend(confirm),
   place_order: z.object({
@@ -85,6 +86,8 @@ const descriptions: Record<Action, string> = {
   get_menu: "Full compatible menu for one restaurant ID. Check is_open.",
   add_to_cart:
     "Add quantity of a dish by dish_id. Include any stricter diet, allergens or max_total in INR. These persist for this cart.",
+  swap_item:
+    "Replace a cart line atomically, preserving quantity and all restrictions.",
   set_quantity: "Set absolute quantity of an existing line. Zero removes it.",
   view_cart: "Read current items, quantities, rupee total, ETA and limits.",
   preview_order:
@@ -100,7 +103,8 @@ export function registerMcp() {
     await transact(token, () => true, false);
     if (req.headers.origin)
       ensure(
-        new URL(req.headers.origin).host === req.get("host"),
+        URL.canParse(req.headers.origin) &&
+          new URL(req.headers.origin).host === req.get("host"),
         "Origin denied",
         403,
       );

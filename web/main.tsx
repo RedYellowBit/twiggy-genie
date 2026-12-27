@@ -274,7 +274,10 @@ function App() {
   }
   function update(name: string, args: unknown = {}) {
     void work(async () => {
-      const r = await action(name, args);
+      const r =
+        name === "place_order"
+          ? await api("confirm", args)
+          : await action(name, args);
       if (name === "preview_order") showPreview(r);
       else if (name === "get_menu") {
         setMenu({ ...r.restaurant, dishes: r.dishes });
