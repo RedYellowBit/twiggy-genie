@@ -17,7 +17,12 @@ import {
   merge,
   type Rules,
 } from "../server/commerce.js";
-import { requestRules, firstTool } from "../server/agent.js";
+import {
+  requestRules,
+  firstTool,
+  conflictIn,
+  hasCount,
+} from "../server/agent.js";
 import restaurants from "../twiggy_genie_v1/restaurants.json" with { type: "json" };
 import dishes from "../twiggy_genie_v1/dishes.json" with { type: "json" };
 const profile = profileSchema.parse({
@@ -112,6 +117,15 @@ test("normalized exclusions, unknown allergen and absent labels fail closed", ()
   assert.equal(safe({ ...dishes[0], allergens: null as any }, {}), false);
   assert.equal(safe(dishes[0], { allergens: ["unknown"] }), false);
   assert.ok(safe(dishes[0], { allergens: ["peanut"] }));
+});
+test("quantity evidence excludes budgets and times, ingredient conflicts exclude negations", () => {
+  assert.equal(hasCount("a mild meal under 50 in 30 minutes"), false);
+  assert.ok(hasCount("two meals under 800"));
+  assert.ok(hasCount("10 portions"));
+  assert.equal(conflictIn("prawn curry", ["shellfish"]), "shellfish");
+  assert.equal(conflictIn("food without peanuts", ["peanut"]), undefined);
+  assert.equal(conflictIn("gluten-free lunch", ["gluten"]), undefined);
+  assert.equal(conflictIn("egg fried rice", ["egg"]), "egg");
 });
 test("only an unambiguous single-line edit chooses the quantity tool", () => {
   assert.equal(firstTool("make it two", 0), undefined);
