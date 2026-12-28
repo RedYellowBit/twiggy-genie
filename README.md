@@ -164,3 +164,20 @@ Model availability, multilingual heuristics, inventory gaps and free quotas affe
 ## AI usage log
 
 OpenAI Codex inspected the supplied files, designed and wrote the implementation, original SVG illustrations, tests, scripts and documentation, ran the verification commands and used authenticated deployment tools under the owner's authorization. Groq hosted the tool-calling runtime and evaluation responses. The owner supplied the challenge files and provider access. No evaluation IDs or expected answers are given to the agent. Reports record observed outputs, including failures.
+
+## Agent recovery and reproducibility
+
+```mermaid
+flowchart LR
+  Chat --> Policy[Request policy]
+  Policy --> Agent[Turn orchestration]
+  Agent --> Executor[Bounded tool executor]
+  Executor --> MCP --> Store[Transactional account state]
+  Executor --> Trace[Trace events]
+```
+
+Install with `npm ci --ignore-scripts` and run `npm test` and `npm run check`. The project targets Node 24. The local Windows verification used Node 26.15 (engine warning), 15 passing tests on 24981b0 and 17 after. Model behaviour was exercised with fixtures only. Connections, discovery and tool requests have 12-second SDK deadlines. An ambiguous write must be checked against the current cart or order history before retrying.
+
+Collect only the data payloads of SSE **trace** events for a single turn into a JSON array. Run `node --import tsx scripts/replay.ts trace.json` to validate sequence and reconstruct tool outcomes. Do not log the full SSE stream, which also contains arguments and results. Replay never issues tool calls or reproduces model text.
+
+For concurrency checks, set TWIGGY_TEST_DB privately to a dedicated local PostgreSQL URL for an empty database named twiggy_test. Run `node --import tsx tests/postgres.ts`. It retains synthetic accounts and briefly locks the test table. On PostgreSQL 18, 16 parallel version increments, one rollback and two competing edits took 113 ms before and 127 ms then 106 ms after. Timings cover correctness probes only. The separate lock test expects SQLSTATE 55P03 then a successful write. Each account still serializes writes through one JSON row.

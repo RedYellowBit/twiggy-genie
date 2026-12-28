@@ -10,12 +10,18 @@ import {
 } from "./commerce.js";
 const dbUrl = process.env.DATABASE_URL;
 const pool = dbUrl
-  ? new pg.Pool({ connectionString: dbUrl, max: 4, idleTimeoutMillis: 5000 })
+  ? new pg.Pool({ connectionString: dbUrl, max: 4, idleTimeoutMillis: 5000, connectionTimeoutMillis: 5000 })
   : null;
 let local: import("node:sqlite").DatabaseSync;
 const ddl =
   "CREATE TABLE IF NOT EXISTS genie_accounts (id text PRIMARY KEY, email text UNIQUE, password text, token text UNIQUE, expires bigint, state text NOT NULL)";
 let started: Promise<void> | undefined;
+function ready() {
+  return started ??= setup().catch(error => {
+    started = undefined;
+    throw error;
+  });
+}
 async function setup() {
   if (pool) {
     await pool.query(ddl);
@@ -27,7 +33,7 @@ async function setup() {
   local.exec("PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; " + ddl);
 }
 async function query(sql: string, args: (string | number | null)[]) {
-  await (started ??= setup());
+  await ready();
   if (pool) return (await pool.query(sql, args)).rows[0];
   return local.prepare(sql.replace(/\$\d+/g, "?")).get(...args) as any;
 }
@@ -94,7 +100,7 @@ export async function transact<T>(
   write = true,
 ): Promise<T> {
   ensure(token, "Bearer token required", 401);
-  await (started ??= setup());
+  await ready();
   const args = [digest(token), Date.now()];
   const select =
     "SELECT state FROM genie_accounts WHERE token=$1 AND expires>$2";
@@ -122,8 +128,10 @@ export async function transact<T>(
     }
   }
   const db = await pool.connect();
+  let broken = false;
   try {
     await db.query("BEGIN");
+    await db.query("SET LOCAL lock_timeout = '3s'");
     const { result, json } = apply(
       (await db.query(select + " FOR UPDATE", args)).rows[0],
     );
@@ -131,9 +139,9 @@ export async function transact<T>(
     await db.query("COMMIT");
     return result;
   } catch (e) {
-    await db.query("ROLLBACK");
+    await db.query("ROLLBACK").catch(() => { broken = true; });
     throw e;
   } finally {
-    db.release();
+    db.release(broken);
   }
 }

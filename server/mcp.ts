@@ -161,12 +161,18 @@ export function registerMcp() {
     await transport.handleRequest(req, res, req.body);
   });
 }
-export async function connect(base: string, token: string) {
+export async function connect(base: string, token: string, signal?: AbortSignal) {
   const client = new Client({ name: "genie", version: "1.0.0" });
-  await client.connect(
-    new StreamableHTTPClientTransport(new URL("/mcp", base), {
-      requestInit: { headers: { Authorization: "Bearer " + token } },
-    }),
-  );
-  return client;
+  try {
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL("/mcp", base), {
+        requestInit: { headers: { Authorization: "Bearer " + token } },
+      }),
+      { signal, timeout: 12000 },
+    );
+    return client;
+  } catch (error) {
+    await client.close().catch(() => {});
+    throw error;
+  }
 }
