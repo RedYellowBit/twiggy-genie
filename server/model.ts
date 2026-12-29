@@ -145,6 +145,7 @@ export async function completion(
     "Provider did not return a model stream",
     503,
   );
+  let complete = false;
   let content = "",
     buffer = "",
     usage = false;
@@ -160,7 +161,11 @@ export async function completion(
     for (const line of lines) {
       if (!line.startsWith("data:")) continue;
       const value = line.slice(5).trim();
-      if (!value || value === "[DONE]") continue;
+      if (!value) continue;
+      if (value === "[DONE]") {
+        complete = true;
+        break;
+      }
       const event = JSON.parse(value);
       if (event.error && !content && attempt < 2) {
         emit("retry", { seconds: 3 });
@@ -192,7 +197,10 @@ export async function completion(
         emit("delta", delta.content);
       }
       for (const t of delta?.tool_calls ?? []) {
-        const call = (calls[t.index ?? 0] ??= {
+        const index = t.index ?? 0;
+        ensure(Number.isSafeInteger(index) && index >= 0 && index < 16,
+          "Invalid tool index", 503);
+        const call = (calls[index] ??= {
           id: "",
           type: "function",
           function: { name: "", arguments: "" },
@@ -203,6 +211,14 @@ export async function completion(
           call.function.arguments += t.function.arguments;
       }
     }
+    if (complete) break;
+  }
+  ensure(complete, "Incomplete model stream", 503);
+  const ids = new Set<string>();
+  for (const call of calls) {
+    ensure(call?.id && call.function.name && !ids.has(call.id),
+      "Invalid or duplicate tool call", 503);
+    ids.add(call.id);
   }
   ensure(calls.length || content, "Empty response from model", 503);
   return { content, calls };

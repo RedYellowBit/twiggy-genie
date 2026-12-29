@@ -171,3 +171,28 @@ test("long Groq cooldown suppresses further primary calls while explicit model p
     "openai/gpt-oss-120b",
   ]);
 });
+
+test("malformed second call prevents dispatch of the whole batch", async (t) => {
+  const server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => server.close());
+  const url = "http://127.0.0.1:" + (server.address() as {port: number}).port + "/api/";
+  const local = globalThis.fetch;
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const post = (path: string, data: unknown) =>
+    local(url + path, { headers, method: "POST", body: JSON.stringify(data) });
+  const session = await post("eval/token", {
+    city: "Delhi", diet: "veg", allergens: [], budget: 450,
+  });
+  headers.Authorization = "Bearer " + (await session.json()).token;
+  t.mock.method(globalThis, "fetch", async (input: any, init: any) => {
+    if (String(input).startsWith("http://127.0.0.1:")) return local(input, init);
+    return stream({ tool_calls: [
+      { index: 0, id: "a", function: { name: "view_cart", arguments: "{}" } },
+      { index: 1, id: "b", function: { name: "add_to_cart", arguments: "{}" } },
+    ] });
+  });
+  const events = await (await post("chat", { message: "Show my cart" })).text();
+  assert.match(events, /Invalid tool arguments/);
+  assert.doesNotMatch(events, /"event":"call"/);
+});

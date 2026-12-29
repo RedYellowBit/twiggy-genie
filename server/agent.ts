@@ -323,8 +323,17 @@ export function registerAgent() {
             content: content || null,
             tool_calls: calls,
           });
-          for (const call of calls) {
+          // Reject a malformed batch before its first cart edit.
+          const batch = calls.map((call) => {
+            const name = call.function.name;
+            ensure(!offerOnly && available.some((t) => t.name === name) && Object.hasOwn(inputs, name),
+              "Tool unavailable to model");
             const args = JSON.parse(call.function.arguments || "{}");
+            ensure(inputs[name as keyof typeof inputs].safeParse(args).success,
+              "Invalid tool arguments");
+            return { call, args };
+          });
+          for (const { call, args } of batch) {
             const result = await run(call.function.name, args);
             if (
               call.function.name === "search_restaurants" &&

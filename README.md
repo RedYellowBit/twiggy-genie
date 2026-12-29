@@ -2,7 +2,7 @@
 
 Order a simulated meal through a web assistant or an MCP client. No payments, real purchases or deliveries.
 
-[Open the app](https://twiggy-genie-taupe-one.vercel.app) · [MCP endpoint](https://twiggy-genie-taupe-one.vercel.app/mcp) · [Source](https://github.com/RedYellowBit/twiggy-genie) · [Architecture](ARCHITECTURE.md) · [Interview guide](WALKTHROUGH.md)
+[Open the app](https://twiggy-genie-taupe-one.vercel.app) · `POST /mcp` · [Source](https://github.com/RedYellowBit/twiggy-genie) · [Architecture](ARCHITECTURE.md)
 
 ## Try it
 
@@ -25,6 +25,10 @@ npm start
 Visit http://127.0.0.1:3000. The built application serves the API and UI on the same origin. To use an existing ignored `.env.local`, run `node --env-file=.env.local --import tsx local.ts` after building. Check the DB target first. Use a separate nonproduction database for tests.
 
 The Vercel configuration builds the app in dist and runs the API in Singapore. Hosted runs require a PostgreSQL database. The MCP client sends a bearer token to the configured origin. Set MCP_BASE_URL only to a trusted service under your control. Provider availability and pricing can change.
+
+## Offline stream checks
+
+Run `node --import tsx --test tests/streams.test.ts tests/search-turn.test.ts` with Node 24. The fixtures replace model responses and exercise fragmented tool arguments, missing stream terminators, duplicate IDs, sparse indices, oversized indices and an unavailable cuisine. The server expects an OpenAI-compatible SSE stream ending in `[DONE]`. It validates the full tool batch before dispatch. A later execution failure can still leave earlier cart edits in place. These checks measure protocol behavior, not model accuracy.
 
 ## Evaluation authentication
 
@@ -176,7 +180,7 @@ flowchart LR
   Executor --> Trace[Trace events]
 ```
 
-Install with `npm ci --ignore-scripts` and run `npm test` and `npm run check`. The project targets Node 24. Windows verification on Node 24.24.0 passed the build, all 17 tests and the PostgreSQL lock test. The original revision 24981b0 had 15 passing tests. Model behaviour was exercised with fixtures only. Connections, discovery and tool requests have 12-second SDK deadlines. An ambiguous write must be checked against the current cart or order history before retrying.
+Install with `npm ci --ignore-scripts` and run `npm test` and `npm run check`. The project targets Node 24. Windows verification on Node 24.24.0 passed the build and 23 tests. The PostgreSQL lock test was run separately on the earlier release. Model behaviour was exercised with fixtures only. Connections, discovery and tool requests have 12-second SDK deadlines. An ambiguous write must be checked against the current cart or order history before retrying.
 
 Collect only the data payloads of SSE **trace** events for a single turn into a JSON array. Run `node --import tsx scripts/replay.ts trace.json` to validate sequence and reconstruct tool outcomes. Do not log the full SSE stream, which also contains arguments and results. Replay never issues tool calls or reproduces model text.
 
