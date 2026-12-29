@@ -24,7 +24,7 @@ npm start
 
 Visit http://127.0.0.1:3000. The built application serves the API and UI on the same origin. To use an existing ignored `.env.local`, run `node --env-file=.env.local --import tsx local.ts` after building. Check the DB target first. Use a separate nonproduction database for tests.
 
-Production uses Vercel's Node function in Singapore with Neon Postgres and a free-only Groq account. Link a Vercel project, attach a free Neon database, configure the production secrets and run `vercel deploy --prod`. The project uses its production domain for self-calls. Override `MCP_BASE_URL` only with a trusted origin, without the path. The free tier has no availability guarantee. Leave resources and credentials active through January 31, 2027. No paid billing is required.
+The Vercel configuration builds the app in dist and runs the API in Singapore. Hosted runs require a PostgreSQL database. The MCP client sends a bearer token to the configured origin. Set MCP_BASE_URL only to a trusted service under your control. Provider availability and pricing can change.
 
 ## Evaluation authentication
 
@@ -94,7 +94,7 @@ The original [dataset](twiggy_genie_v1/README.md) seeds 120 restaurants and 3,00
 
 Veg excludes egg and meat. Jain requires vegetarian and jain_friendly. Eggetarian allows egg and vegetarian. Nonveg accepts any class. Exclusions are normalized, unioned and enforced again at placement. Supported catalogue allergens are peanut, tree_nut, dairy, gluten, soy, egg and shellfish. Unknown exclusions and missing labels fail closed. Empty lists mean no listed allergens. This synthetic data cannot establish medical safety.
 
-## Verification
+## Submission verification records
 
 Run the real service first, then use a new report label for each independent evaluation. Set EVAL_IDS to a comma-separated list of intent numbers for a targeted run. The script resumes an existing label by skipping recorded cases. A count of 0 refreshes summary arithmetic only. The browser test needs Chrome or a Playwright browser channel configured with BROWSER_CHANNEL.
 
@@ -127,7 +127,7 @@ A [targeted public rerun](results/followup.json) passed 4/4 automated checks on 
 
 [Final review of cases 37 and 40](results/review.json) passed both checks. The Jain meal included one portion each of two different dishes, ₹629 in total, so an open-ended request can still produce multiple dishes. The egg conflict triggered a catalogue search, a refusal and an offer to find another dish, with no cart changes. Neither retest substitutes for a fresh full benchmark.
 
-### Final bounded quality pass
+### Follow-up checks on the original submission
 
 The 26/40 score is unchanged. The 14 misses break down as follows.
 
@@ -143,7 +143,7 @@ The [two-case local probe](results/quality.json) passed 38 and reproduced 9. The
 
 Production configuration was checked using deployment metadata and variable names only. GROQ_API_KEY was configured without LLM_MODEL or other provider overrides. The default is openai/gpt-oss-120b, with openai/gpt-oss-20b during prolonged or repeated rate limiting. Cooldowns apply per warm instance. An explicit LLM_MODEL disables automatic switching.
 
-Local verification passed 15 tests and the production build. The public SDK test checked all ten tool schemas through discovery, real invocation, concurrent confirmation, replay and ownership. Incognito Chrome checked signup, saved profile and bag isolation, mobile and desktop checkout, live ACCEPTED updates, cancellation, reload and the two-stage high-value flow. A synthetic recognition event populated the editable composer. To repeat the account check run `node --import tsx scripts/account-browser.ts https://twiggy-genie-taupe-one.vercel.app`.
+Original local verification passed 15 tests and the production build. The public SDK test checked all ten tool schemas through discovery, real invocation, concurrent confirmation, replay and ownership. Incognito Chrome checked signup, saved profile and bag isolation, mobile and desktop checkout, live ACCEPTED updates, cancellation, reload and the two-stage high-value flow. A synthetic recognition event populated the editable composer. To repeat the account check run `node --import tsx scripts/account-browser.ts https://twiggy-genie-taupe-one.vercel.app`.
 
 ## Completion and limitations
 
@@ -176,7 +176,7 @@ flowchart LR
   Executor --> Trace[Trace events]
 ```
 
-Install with `npm ci --ignore-scripts` and run `npm test` and `npm run check`. The project targets Node 24. The local Windows verification used Node 26.15 (engine warning), 15 passing tests on 24981b0 and 17 after. Model behaviour was exercised with fixtures only. Connections, discovery and tool requests have 12-second SDK deadlines. An ambiguous write must be checked against the current cart or order history before retrying.
+Install with `npm ci --ignore-scripts` and run `npm test` and `npm run check`. The project targets Node 24. Windows verification on Node 24.24.0 passed the build, all 17 tests and the PostgreSQL lock test. The original revision 24981b0 had 15 passing tests. Model behaviour was exercised with fixtures only. Connections, discovery and tool requests have 12-second SDK deadlines. An ambiguous write must be checked against the current cart or order history before retrying.
 
 Collect only the data payloads of SSE **trace** events for a single turn into a JSON array. Run `node --import tsx scripts/replay.ts trace.json` to validate sequence and reconstruct tool outcomes. Do not log the full SSE stream, which also contains arguments and results. Replay never issues tool calls or reproduces model text.
 
