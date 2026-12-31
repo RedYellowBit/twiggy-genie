@@ -119,10 +119,10 @@ export function registerMcp() {
       server.registerTool(
         name,
         { description: descriptions[name], inputSchema, outputSchema },
-        async (args) => {
+        async (args, extra) => {
           try {
             const structuredContent = outputSchema.parse(
-              await execute(token, name, args),
+              await execute(token, name, args, extra._meta?.["twiggy/operation"]),
             );
             return {
               structuredContent,

@@ -1,3 +1,4 @@
+import { receipt } from "./receipts.js";
 import { setTimeout as pause } from "node:timers/promises";
 import express, {
   type Request,
@@ -95,6 +96,10 @@ export const inputs = {
   view_cart: z.strictObject({}),
   preview_order: z.strictObject(restrictions),
   place_order: z.strictObject({
+    operation_id: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{16,96}$/)
+      .optional(),
     confirmation_id: opaque,
     approve_over_budget: z.boolean().optional(),
     additional_confirmation: z.boolean().optional(),
@@ -103,8 +108,27 @@ export const inputs = {
   cancel_order: z.strictObject({ order_id: opaque }),
 };
 export type Action = keyof typeof inputs;
-export function execute(token: string, name: Action, raw: unknown) {
+export function execute(
+  token: string,
+  name: Action,
+  raw: unknown,
+  mutation?: unknown,
+) {
   ensure(Object.hasOwn(inputs, name), "Unknown operation");
+  const checkout =
+    name === "place_order" ? inputs.place_order.parse(raw) : undefined;
+  const id =
+    checkout?.operation_id ??
+    (mutation !== undefined &&
+    ["add_to_cart", "set_quantity", "swap_item"].includes(name)
+      ? z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .parse(mutation)
+      : undefined);
+  const op = id
+    ? receipt(id, name, checkout ?? inputs[name].parse(raw))
+    : undefined;
   return transact<unknown>(
     token,
     (s) => {
@@ -137,7 +161,7 @@ export function execute(token: string, name: Action, raw: unknown) {
         case "preview_order":
           return preview(s, inputs[name].parse(raw));
         case "place_order": {
-          const a = inputs[name].parse(raw);
+          const a = checkout!;
           return place(
             s,
             a.confirmation_id,
@@ -157,6 +181,7 @@ export function execute(token: string, name: Action, raw: unknown) {
     !["get_menu", "search_restaurants", "view_cart", "track_order"].includes(
       name,
     ),
+    op,
   );
 }
 app.post("/api/commerce/:name", async (req, res) => {

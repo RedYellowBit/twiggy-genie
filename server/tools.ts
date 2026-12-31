@@ -1,5 +1,6 @@
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import type { Emit } from "./model.js";
+import { mutationId, reconcile } from "./receipts.js";
 import { ensure } from "./commerce.js";
 
 type Entry = { seq: number; name: string; status: "ok" | "error" | "unknown"; ms: number };
@@ -13,16 +14,32 @@ export function replay(entries: Entry[]) {
   });
 }
 
-// No automatic replay of writes after a lost response. Inspect the cart first.
-export function executor(client: Pick<Client, "callTool">, signal: AbortSignal, emit: Emit) {
+// Only the local receipt-aware server may retry a keyed mutation.
+export function executor(client: Pick<Client, "callTool">, signal: AbortSignal, emit: Emit, turn?: string) {
+  let mutation=0;
   let seq = 0;
   return async (name: string, args: Record<string, unknown>) => {
     const start = performance.now();
     let status: Entry["status"] = "unknown";
     try {
       signal.throwIfAborted();
-      const out = await client.callTool({ name, arguments: args }, undefined,
-        { signal, timeout: 12000 });
+      const id =
+        turn && ["add_to_cart", "set_quantity", "swap_item"].includes(name)
+          ? mutationId(turn, mutation++)
+          : undefined;
+      const call = () => {
+        signal.throwIfAborted();
+        return client.callTool(
+          {
+            name,
+            arguments: args,
+            ...(id ? { _meta: { "twiggy/operation": id } } : {}),
+          },
+          undefined,
+          { signal, timeout: 12000 },
+        );
+      };
+      const out = id ? await reconcile(id, call, name) : await call();
       if (out.isError) {
         status = "error";
         const content = Array.isArray(out.content) ? out.content[0] : null;

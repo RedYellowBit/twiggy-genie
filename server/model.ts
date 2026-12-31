@@ -145,7 +145,7 @@ export async function completion(
     "Provider did not return a model stream",
     503,
   );
-  let complete = false;
+  let complete = false, finished = false;
   let content = "",
     buffer = "",
     usage = false;
@@ -191,24 +191,56 @@ export async function completion(
         });
         usage = true;
       }
-      const delta = event.choices?.[0]?.delta;
+      const choice = event.choices?.[0];
+      ensure(
+        !event.choices ||
+          (Array.isArray(event.choices) && event.choices.length <= 1),
+        "Unexpected choices",
+        503,
+      );
+      ensure(!choice || (choice.index ?? 0) === 0, "Unexpected choice", 503);
+      ensure(!choice || !finished, 'Choice after model finish', 503);
+      if (choice?.finish_reason != null) {
+        finished = true;
+        ensure(
+          ["stop", "tool_calls"].includes(choice.finish_reason),
+          "Unsuccessful model finish",
+          503,
+        );
+      }
+      const delta = choice?.delta;
       if (delta?.content) {
         content += delta.content;
         emit("delta", delta.content);
       }
       for (const t of delta?.tool_calls ?? []) {
         const index = t.index ?? 0;
-        ensure(Number.isSafeInteger(index) && index >= 0 && index < 16,
-          "Invalid tool index", 503);
+        ensure(
+          Number.isSafeInteger(index) && index >= 0 && index < 16,
+          "Invalid tool index",
+          503,
+        );
         const call = (calls[index] ??= {
           id: "",
           type: "function",
           function: { name: "", arguments: "" },
         });
+        ensure(
+          (!t.type || t.type === "function") &&
+            (t.id == null ||
+              (typeof t.id === "string" &&
+                t.id.trim() &&
+                (!call.id || call.id === t.id))) &&
+            typeof (t.function?.name ?? "") === "string" &&
+            typeof (t.function?.arguments ?? "") === "string",
+          "Invalid call fragment",
+          503,
+        );
         if (t.id) call.id = t.id;
         if (t.function?.name) call.function.name += t.function.name;
         if (t.function?.arguments)
           call.function.arguments += t.function.arguments;
+        ensure(call.function.arguments.length <= 65536, 'Oversized tool arguments', 503);
       }
     }
     if (complete) break;

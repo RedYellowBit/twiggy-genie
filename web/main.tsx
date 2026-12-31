@@ -279,7 +279,7 @@ function App() {
     setTab("chat");
     await work(async () => {
       try {
-        const r: Response = await api("chat", { message });
+        const r: Response = await api("chat", { message, turn_id: crypto.randomUUID() });
         const reader = r.body!.pipeThrough(new TextDecoderStream()).getReader();
         let buffer = "";
         while (true) {

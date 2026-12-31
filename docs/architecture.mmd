@@ -1,0 +1,28 @@
+flowchart TD
+    A["Chat SSE · indexed deltas"] --> C{"Stream complete?"}
+    B["Responses · item and call IDs"] --> C
+    C -->|No| X["Stop before dispatch"]
+    C -->|Yes| D["Validate all arguments and check tool allowlist"]
+    D -->|Denied| X
+    D -->|Cart edit| E["Turn UUID + mutation position"]
+    E --> F["MCP · authenticate session"]
+    U["Customer confirms checkout"] --> G["Stable ID for this confirmation"]
+    G --> F
+    subgraph P["PostgreSQL transaction"]
+      H["Lock account and claim unique operation ID"]
+      H -->|New| I["Check business rules and apply local change"]
+      I --> J["Commit account state and receipt together"]
+      H -->|Existing| K{"Payload matches?"}
+      K -->|Yes| L["Read original result"]
+      K -->|No| M["Reject conflicting reuse"]
+    end
+    F --> H
+    J --> R["Deliver result"]
+    L --> R
+    R -.->|Lost reply · retry same ID| F
+    classDef good fill:#deefe3,color:#113d2d,stroke:#39715d
+    classDef bad fill:#ffe5dc,color:#792807,stroke:#bf562c
+    classDef input fill:#f9efd5,color:#423614,stroke:#a48b4b
+    class J,L,R good
+    class M,X bad
+    class A,B,U input

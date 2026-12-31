@@ -1,3 +1,4 @@
+import { schema, claim, lookup, finish, type Receipt } from "./receipts.js";
 import pg from "pg";
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import {
@@ -25,12 +26,15 @@ function ready() {
 async function setup() {
   if (pool) {
     await pool.query(ddl);
+    await pool.query(schema);
     return;
   }
   ensure(!process.env.VERCEL, "Database not configured", 503);
   const { DatabaseSync } = await import("node:sqlite");
   local = new DatabaseSync(process.env.SQLITE_FILE ?? "genie.db");
-  local.exec("PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; " + ddl);
+  local.exec(
+    "PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; " + ddl + ";" + schema,
+  );
 }
 async function query(sql: string, args: (string | number | null)[]) {
   await ready();
@@ -98,12 +102,13 @@ export async function transact<T>(
   token: string,
   fn: (s: State) => T,
   write = true,
+  op?: Receipt,
 ): Promise<T> {
   ensure(token, "Bearer token required", 401);
   await ready();
   const args = [digest(token), Date.now()];
   const select =
-    "SELECT state FROM genie_accounts WHERE token=$1 AND expires>$2";
+    "SELECT id,state,expires FROM genie_accounts WHERE token=$1 AND expires>$2";
   const apply = (row: any) => {
     if (!row) throw new Problem("Invalid or expired token", 401);
     const s: State = JSON.parse(row.state),
@@ -116,30 +121,88 @@ export async function transact<T>(
   if (!pool) {
     local.exec("BEGIN IMMEDIATE");
     try {
-      const { result, json } = apply(
-        local.prepare(select.replace(/\$\d+/g, "?")).get(...args),
+      const stmt = (sql: string) => local.prepare(sql.replace(/\$\d+/g, "?"));
+      const row = stmt(select).get(...args);
+      ensure(
+        row && Number(row.expires) > Date.now(),
+        "Invalid or expired token",
+        401,
       );
-      local.prepare(update.replace(/\$\d+/g, "?")).run(json, args[0]);
+      if (op && !stmt(claim).get(row.id, op.id, op.fingerprint)) {
+        const result = op.replay(stmt(lookup).get(row.id, op.id) as any);
+        local.exec("COMMIT");
+        op.trace("completed", "replay");
+        return result;
+      }
+      op?.trace("claimed", "execute");
+      const { result, json } = apply(row);
+      stmt(update).run(json, args[0]);
+      if (op)
+        ensure(
+          stmt(finish).run(JSON.stringify(result), row.id, op.id).changes === 1,
+          "Receipt write failed",
+          500,
+        );
       local.exec("COMMIT");
+      op?.trace("completed", "return");
       return result;
     } catch (e) {
       local.exec("ROLLBACK");
+      if (op && !(e instanceof Problem && e.status === 409))
+        op.trace("rolled_back", "reject");
       throw e;
     }
   }
   const db = await pool.connect();
   let broken = false;
+  let committing = false;
   try {
     await db.query("BEGIN");
     await db.query("SET LOCAL lock_timeout = '3s'");
-    const { result, json } = apply(
-      (await db.query(select + " FOR UPDATE", args)).rows[0],
+    const row = (await db.query(select + " FOR UPDATE", args)).rows[0];
+    ensure(
+      row && Number(row.expires) > Date.now(),
+      "Invalid or expired token",
+      401,
     );
+    // The order, its single-use confirmation and receipt share one commit.
+    // No external calls or asynchronous commerce functions inside this lock.
+    if (op) {
+      const key = [row.id, op.id];
+      const inserted = await db.query(claim, [...key, op.fingerprint]);
+      if (!inserted.rowCount) {
+        const result = op.replay((await db.query(lookup, key)).rows[0]);
+        await db.query("COMMIT");
+        op.trace("completed", "replay");
+        return result;
+      }
+      op.trace("claimed", "execute");
+    }
+    const { result, json } = apply(row);
     await db.query(update, [json, args[0]]);
+    if (op)
+      ensure(
+        (await db.query(finish, [JSON.stringify(result), row.id, op.id]))
+          .rowCount === 1,
+        "Receipt write failed",
+        500,
+      );
+    committing = true;
     await db.query("COMMIT");
+    op?.trace("completed", "return");
     return result;
   } catch (e) {
-    await db.query("ROLLBACK").catch(() => { broken = true; });
+    await db.query("ROLLBACK").catch(() => {
+      broken = true;
+    });
+    if (op && !(e instanceof Problem && e.status === 409)) {
+      if (committing || broken) op.trace("unknown", "retry_same_id");
+      else
+        op.trace(
+          "rolled_back",
+          e instanceof Problem ? "reject" : "retry_same_id",
+        );
+    }
     throw e;
   } finally {
     db.release(broken);

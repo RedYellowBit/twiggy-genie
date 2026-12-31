@@ -2,6 +2,8 @@
 
 Order a simulated meal through a web assistant or an MCP client. No payments, real purchases or deliveries.
 
+[Experimental checkout recovery](docs/STREAM_RECOVERY.md) · [Trace replay](docs/recovery.gif) · [Architecture](docs/architecture.png)
+
 [Open the app](https://twiggy-genie-taupe-one.vercel.app) · `POST /mcp` · [Source](https://github.com/RedYellowBit/twiggy-genie) · [Architecture](ARCHITECTURE.md)
 
 ## Try it

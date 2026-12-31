@@ -1,3 +1,6 @@
+import { prepareBatch } from "./stream-tools.js";
+import { operationId, reconcile } from "./receipts.js";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { rateLimit } from "express-rate-limit";
 import { app, bearer, inputs } from "./http.js";
@@ -73,25 +76,40 @@ export function registerAgent() {
     const args = inputs.place_order.parse(req.body);
     const token = bearer(req);
     await transact(token, () => true, false);
-    const client = await connect(mcpHost(req.socket.localPort), token);
-    try {
-      const out = await client.callTool({
-        name: "place_order",
-        arguments: args,
-      }, undefined, { timeout: 12000 });
-      if (out.isError) throw new Problem((out.content as any)[0].text);
-      res.json(out.structuredContent);
-    } finally {
-      await client.close();
-    }
+    const id = args.operation_id ?? operationId(args.confirmation_id);
+    const send = async () => {
+      const client = await connect(mcpHost(req.socket.localPort), token);
+      try {
+        const out = await client.callTool(
+          {
+            name: "place_order",
+            arguments: process.env.MCP_BASE_URL
+              ? args
+              : { ...args, operation_id: id },
+          },
+          undefined,
+          { timeout: 12000 },
+        );
+        if (out.isError) throw new Problem((out.content as any)[0].text);
+        return out.structuredContent;
+      } finally {
+        await client.close().catch(() => {});
+      }
+    };
+    res.json(
+      process.env.MCP_BASE_URL ? await send() : await reconcile(id, send),
+    );
   });
   app.post(
     "/api/chat",
     rateLimit({ windowMs: 60000, limit: 30 }),
     async (req, res) => {
       const token = bearer(req),
-        { message } = z
-          .strictObject({ message: z.string().trim().min(1).max(900) })
+        { message, turn_id } = z
+          .strictObject({
+            turn_id: z.uuid().optional(),
+            message: z.string().trim().min(1).max(900),
+          })
           .parse(req.body);
       const base = mcpHost(req.socket.localPort);
       const lease = Date.now() + 115000;
@@ -154,9 +172,16 @@ export function registerAgent() {
         answer = "";
       try {
         client = await connect(base, token, signal);
-        const execute = executor(client, signal, emit);
+        const execute = executor(
+          client,
+          signal,
+          emit,
+          process.env.MCP_BASE_URL ? undefined : (turn_id ?? randomUUID()),
+        );
         const conflict = conflictIn(message, context.profile.allergens);
-        const available = (await client.listTools(undefined, { signal, timeout: 12000 })).tools.filter(
+        const available = (
+          await client.listTools(undefined, { signal, timeout: 12000 })
+        ).tools.filter(
           (t) =>
             (!conflict ||
               ["search_restaurants", "get_menu", "view_cart"].includes(
@@ -324,15 +349,10 @@ export function registerAgent() {
             tool_calls: calls,
           });
           // Reject a malformed batch before its first cart edit.
-          const batch = calls.map((call) => {
-            const name = call.function.name;
-            ensure(!offerOnly && available.some((t) => t.name === name) && Object.hasOwn(inputs, name),
-              "Tool unavailable to model");
-            const args = JSON.parse(call.function.arguments || "{}");
-            ensure(inputs[name as keyof typeof inputs].safeParse(args).success,
-              "Invalid tool arguments");
-            return { call, args };
-          });
+          const batch = prepareBatch(
+            calls,
+            new Set(offerOnly ? [] : available.map((t) => t.name)),
+          );
           for (const { call, args } of batch) {
             const result = await run(call.function.name, args);
             if (
